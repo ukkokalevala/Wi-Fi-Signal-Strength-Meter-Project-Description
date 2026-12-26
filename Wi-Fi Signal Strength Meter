@@ -1,0 +1,72 @@
+#include <WiFi.h>
+#include <LiquidCrystal.h>
+
+// LCD pin definitions (consistent with your wiring)
+LiquidCrystal lcd(4, 5, 18, 19, 20, 21);
+
+const char* ssid = "YOUR_SSID";
+const char* password = "YOUR_PASSWORD";
+
+// Custom signal bar characters (5x8 pixel patterns)
+byte bar1[8] = {0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x1F};
+byte bar2[8] = {0x00,0x00,0x00,0x00,0x00,0x00,0x1F,0x1F};
+byte bar3[8] = {0x00,0x00,0x00,0x00,0x00,0x1F,0x1F,0x1F};
+byte bar4[8] = {0x00,0x00,0x00,0x00,0x1F,0x1F,0x1F,0x1F};
+
+void setup() {
+  Serial.begin(115200);
+  lcd.begin(16, 2);
+  
+  // Register custom characters
+  lcd.createChar(0, bar1);
+  lcd.createChar(1, bar2);
+  lcd.createChar(2, bar3);
+  lcd.createChar(3, bar4);
+  
+  lcd.print("Connecting...");
+  WiFi.begin(ssid, password);
+  
+  while (WiFi.status() != WL_CONNECTED) {
+    delay(500);
+    Serial.print(".");
+  }
+  
+  lcd.clear();
+  lcd.print("WiFi Connected");
+  delay(1000);
+  lcd.clear();
+}
+
+void loop() {
+  if (WiFi.status() == WL_CONNECTED) {
+    int rssi = WiFi.RSSI();  // Read RSSI in dBm
+    
+    // Determine signal level (0-4 bars)
+    int bars;
+    const char* quality;
+    if (rssi >= -50)      { bars = 4; quality = "Excellent"; }
+    else if (rssi >= -65) { bars = 3; quality = "Good"; }
+    else if (rssi >= -75) { bars = 2; quality = "Fair"; }
+    else                  { bars = 1; quality = "Weak"; }
+    
+    // Line 1: RSSI value + signal bars
+    lcd.setCursor(0, 0);
+    lcd.print("RSSI:");
+    lcd.print(rssi);
+    lcd.print("dBm ");
+    for (int i = 0; i < 4; i++) {
+      if (i < bars) lcd.write(i);      // Lit bars
+      else lcd.write(byte(255));       // Blank (or use space)
+    }
+    
+    // Line 2: Quality assessment
+    lcd.setCursor(0, 1);
+    lcd.print(quality);
+    lcd.print("          ");  // Clear residual characters
+  } else {
+    lcd.setCursor(0, 0);
+    lcd.print("WiFi Lost       ");
+  }
+  
+  delay(1000);  // Update every second
+}
